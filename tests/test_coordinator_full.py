@@ -1101,6 +1101,57 @@ async def test_get_usable_state_does_not_false_positive_on_a_stable_reading_with
     assert coordinator._get_usable_state("sensor.r") is not None
 
 
+def _register_zwave_sensor(hass, entity_id: str, node_status_id: str) -> None:
+    """Register entity_id and a Z-Wave node-status sensor on one device."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    zwave_entry = MockConfigEntry(domain="zwave_js")
+    zwave_entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=zwave_entry.entry_id, identifiers={("zwave_js", entity_id)}
+    )
+    registry = er.async_get(hass)
+    for eid in (entity_id, node_status_id):
+        domain, object_id = eid.split(".", 1)
+        registry.async_get_or_create(
+            domain,
+            "zwave_js",
+            f"uid-{eid}",
+            suggested_object_id=object_id,
+            device_id=device.id,
+            config_entry=zwave_entry,
+        )
+
+
+async def test_zwave_sensor_quiet_beyond_stale_threshold_stays_usable_while_node_alive(
+    hass, coordinator, freezer
+):
+    """Z-Wave battery sensors report only on change; a steady room can be
+    silent for hours. While the node is not dead it must remain usable."""
+    _register_zwave_sensor(hass, "sensor.zw_temp", "sensor.zw_node_status")
+    hass.states.async_set("sensor.zw_node_status", "asleep")
+    hass.states.async_set("sensor.zw_temp", "18.3")
+    freezer.tick(STALE_THRESHOLD_SECONDS + 3600)
+    assert coordinator._get_usable_state("sensor.zw_temp") is not None
+
+
+async def test_zwave_sensor_unusable_when_node_is_dead(hass, coordinator, freezer):
+    _register_zwave_sensor(hass, "sensor.zw_temp", "sensor.zw_node_status")
+    hass.states.async_set("sensor.zw_temp", "18.3")
+    hass.states.async_set("sensor.zw_node_status", "dead")
+    state, reason = coordinator._entity_health("sensor.zw_temp")
+    assert state is None
+    assert "dead" in reason
+
+
+async def test_zwave_sensor_unusable_after_24h_backstop(hass, coordinator, freezer):
+    _register_zwave_sensor(hass, "sensor.zw_temp", "sensor.zw_node_status")
+    hass.states.async_set("sensor.zw_node_status", "asleep")
+    hass.states.async_set("sensor.zw_temp", "18.3")
+    freezer.tick(24 * 60 * 60 + 1)
+    assert coordinator._get_usable_state("sensor.zw_temp") is None
+
+
 async def test_room_temperature_excludes_a_stale_sensor(hass, coordinator, freezer):
     """The core scenario: a Zigbee sensor stops reporting but its last
     value (20.0, looking completely normal) is still sitting in the
