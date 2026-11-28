@@ -24,7 +24,7 @@ Blocks 0–9 are implemented and the V1 candidate has been fast-forwarded to
 `main`. Block 10 live regression testing is in progress; feedback fixes must be
 retested before version finalisation, tagging and release. Privacy-reviewed
 desktop screenshots from the generic test installation are now documented;
-the mobile captures remain a release gate. PolyForm Shield remains the
+the mobile captures remain a release gate. PolyForm Noncommercial is the
 project licence for V1. ZEAL-Heat is therefore distributed through HACS as a custom
 repository rather than submitted to the default HACS store.
 The automated and live gates are tracked in `docs/V1_ACCEPTANCE_RECORD.md`.
@@ -38,7 +38,7 @@ python -m compileall -q custom_components tests
 
 GitHub runs both HACS validation and Home Assistant Hassfest on pushes and pull
 requests. Hassfest passes. HACS currently reports only the unrecognised
-PolyForm Shield licence. That expected policy result is retained for visibility
+PolyForm Noncommercial licence. That expected policy result is retained for visibility
 but is not a custom-repository or V1 release blocker. All technical metadata
 checks and Hassfest must still pass; none replace live thermostat/actuator
 testing.

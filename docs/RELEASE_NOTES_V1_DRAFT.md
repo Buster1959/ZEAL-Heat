@@ -45,6 +45,6 @@ acceptance plan before unattended use.
   Learning can be enabled globally but not per room. Room Thermal Response is
   planned for the next major version and is not part of V1.
 - The final `1.0.0` manifest and GitHub release follow Block 10 validation.
-- ZEAL-Heat remains under PolyForm Shield and is distributed through HACS as a
+- ZEAL-Heat is licensed under PolyForm Noncommercial and is distributed through HACS as a
   custom repository. The licence is intentionally retained, so this release is
   not intended for the default HACS store.

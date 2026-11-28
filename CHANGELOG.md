@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Relicense from PolyForm Shield 1.0.0 to PolyForm Noncommercial 1.0.0.
+  Commercial use (for example in a hotel, holiday let or other business) now
+  requires a separate licence from the author. Documentation updated to match.
+- Make the HACS validation workflow step non-blocking: HACS rejects
+  non-commercial licences by design, so that check is expected to fail. Other
+  HACS findings remain visible in the job log.
+
 ## 0.16.5 — 2026-11-28
 
 - Stop treating quiet Z-Wave battery sensors and TRVs as failed. They report

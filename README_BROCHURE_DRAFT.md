@@ -160,7 +160,8 @@ the wiki is the maintained source for user instructions.
 ## Licence
 
 ZEAL-Heat is source-available under the
-[PolyForm Shield License 1.0.0](LICENSE). You may use, study and modify it for
-permitted purposes; review the licence before redistribution or commercial use.
+[PolyForm Noncommercial License 1.0.0](LICENSE). You may use, study and modify it for
+noncommercial purposes; commercial use (for example in a hotel or holiday let)
+needs a separate commercial licence from the author.
 
 <p align="center"><strong>ZEAL-Heat</strong><br><em>Zoned, Efficient, Adaptive, Learning.</em></p>
