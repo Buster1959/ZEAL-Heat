@@ -678,7 +678,13 @@ class ZealCoordinator(DataUpdateCoordinator[dict[str, ZoneStatus]]):
         return state
 
     def _entity_health(self, entity_id: str):
-        """Return the usable state and an exact reason when it is unusable."""
+        """Return the usable state and an exact reason when it is unusable.
+
+        Z-Wave battery devices only report on change, so a quiet room is not a
+        failure. For Z-Wave entities, health follows the node status (dead =
+        failed) with a 24 h time-based backstop; other entities keep the
+        original STALE_THRESHOLD_SECONDS check.
+        """
         state = self.hass.states.get(entity_id)
         if state is None:
             return None, "is missing from Home Assistant"
@@ -686,13 +692,39 @@ class ZealCoordinator(DataUpdateCoordinator[dict[str, ZoneStatus]]):
             return None, f"is reported as {state.state} by Home Assistant"
         last_reported = getattr(state, "last_reported", state.last_updated)
         age_seconds = (dt_util.utcnow() - last_reported).total_seconds()
-        if age_seconds > STALE_THRESHOLD_SECONDS:
+        node_status_id = self._zwave_node_status_entity(entity_id)
+        if node_status_id is not None:
+            node_state = self.hass.states.get(node_status_id)
+            if node_state is not None and node_state.state == "dead":
+                return None, f"belongs to a Z-Wave node reported as dead ({node_status_id})"
+            threshold = 24 * 60 * 60  # Z-Wave backstop
+        else:
+            threshold = STALE_THRESHOLD_SECONDS
+        if age_seconds > threshold:
             age_minutes = max(1, round(age_seconds / 60))
             return (
                 None,
                 f"has not reported a state to Home Assistant for about {age_minutes} minutes",
             )
         return state, None
+
+    def _zwave_node_status_entity(self, entity_id: str) -> str | None:
+        """Return the Z-Wave node-status sensor on the same device, if any."""
+        cache = self.__dict__.setdefault("_zeal_node_status_cache", {})
+        if entity_id in cache:
+            return cache[entity_id]
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(self.hass)
+        entry = registry.async_get(entity_id)
+        result = None
+        if entry is not None and entry.device_id:
+            for candidate in er.async_entries_for_device(registry, entry.device_id):
+                if candidate.platform == "zwave_js" and candidate.entity_id.endswith("_node_status"):
+                    result = candidate.entity_id
+                    break
+        cache[entity_id] = result
+        return result
 
     def _configured_active_entities(self) -> list[tuple[str, dict[str, Any], str]]:
         """Return (entity_id, room, kind) for monitored room equipment."""

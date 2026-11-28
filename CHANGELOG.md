@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.5 — 2026-11-28
+
+- Stop treating quiet Z-Wave battery sensors and TRVs as failed. They report
+  only on change, so a steady room could pass the 4-hour stale check and be
+  dropped from heating decisions ("no usable coverage"). Z-Wave entities are
+  now unhealthy only when unavailable or when their node-status sensor reports
+  `dead`, with a 24-hour silence backstop. Non-Z-Wave entities keep the
+  existing 4-hour stale check.
+
 ## 0.16.4 — 2026-11-09
 
 - Show setup-save success or the precise validation/reload failure directly
