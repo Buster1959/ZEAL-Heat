@@ -136,7 +136,7 @@ guidance.
   includes ten European-language files.
 - The final V1 release still requires Block 10 live acceptance and release
   preparation. ZEAL-Heat is distributed through HACS as a custom repository because
-  its PolyForm Shield licence is not eligible for the default HACS store.
+  its PolyForm Noncommercial licence is not eligible for the default HACS store.
 
 See [Roadmap](#roadmap) for what's planned and in what order.
 
@@ -499,7 +499,7 @@ that instead.
 | 3. HTML Overview and Setup panel for zone/room/TRV/sensor management | Done on the V1 feature branch |
 | 4. Scheduling (day/time/setpoint grid), calendar/date-range away mode, multi-TRV propagation | Model, runtime, secure panel API, seven-day visual Schedule panel, Quick Change, downloads, Away mode and precedence complete |
 | 5. Polish — diagnostics, translations, entity icons and documentation | Diagnostics, brand icon, setup-flow translations and aligned V1 documentation done; privacy-reviewed desktop screenshots added, mobile captures pending |
-| 6. HACS distribution, including the full ZEAL-Heat rename (domain, files and repository) | Custom-repository metadata, one-click installation and validation workflows done; the PolyForm Shield release remains outside the default HACS store |
+| 6. HACS distribution, including the full ZEAL-Heat rename (domain, files and repository) | Custom-repository metadata, one-click installation and validation workflows done; the PolyForm Noncommercial release remains outside the default HACS store |
 | 7. ZEAL-Heat Learning — Schedule Adaptation | Implemented behind an administrator-controlled opt-in: retain source-aware manual/Quick Change history, detect three comparable changes across distinct days in 21 days, and ask an authorised user whether to commit the exact proposal to the weekly schedule. Suggestions are never auto-applied. |
 | 8. ZEAL-Heat Learning — Room Thermal Response | Next major version, planned: learn each room's heat-up delay/rate and heat loss against observed outdoor temperature, then recommend optimum heating start from an hourly forecast. |
 | — ASHP heating + cooling (long-term goal, contingent on a physical cooling-radiator retrofit) | Schema reserved (hidden, unused), design not finalised — see project doc §10 |
@@ -656,9 +656,13 @@ any bug fix.
 
 ## License
 
-[PolyForm Shield 1.0.0](LICENSE) — free to use, modify, and distribute for any
-purpose, including commercially, with one restriction: you can't use it to build
-a competing product. See the [LICENSE](LICENSE) file for the full, official text.
+[PolyForm Noncommercial 1.0.0](LICENSE) — free to use, modify, and share for
+personal, hobby, research and other noncommercial purposes, including by charities,
+schools and other noncommercial organisations. Commercial use — for example
+installing ZEAL-Heat in a hotel, holiday let or other business, or offering it as
+part of a paid service — is not permitted without a separate commercial licence.
+To ask about one, open an [issue](https://github.com/Buster1959/ZEAL-Heat/issues).
+See the [LICENSE](LICENSE) file for the full, official text.
 
 The [wiki](../../wiki) is a separate Git repository. Clone both for complete
 offline user and technical documentation:

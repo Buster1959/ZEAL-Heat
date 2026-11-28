@@ -29,7 +29,7 @@ the checks affected by that change.
 | Tracked cache/placeholder scan | Pending | Repeat on the exact candidate |
 | Manifest/HACS metadata contracts | Pending | Automated release-metadata tests on the exact candidate |
 | Hassfest | Pending | GitHub validation on `main` at the exact candidate |
-| HACS validation | Expected policy failure | PolyForm Shield is intentionally retained; custom-repository distribution does not require default-store licence eligibility |
+| HACS validation | Expected policy failure | PolyForm Noncommercial is intentionally used; custom-repository distribution does not require default-store licence eligibility |
 
 ## Live Home Assistant gates
 
@@ -85,6 +85,6 @@ result and a non-identifying explanation to this record.
 
 - All live gates passed: _pending_
 - No unresolved V1 defects: _pending_
-- PolyForm Shield licence and custom-HACS distribution confirmed: Yes
+- PolyForm Noncommercial licence and custom-HACS distribution confirmed: Yes
 - Exact release commit: _pending_
 - Approved for merge/tag/release: _pending_

@@ -170,9 +170,11 @@ privacy rules and UI acceptance tests are implemented. The complete automated
 suite passes and Hassfest passes. Privacy-reviewed ZEAL-Heat desktop
 screenshots from the generic test installation are now documented; the mobile
 captures remain a Block 9 gate.
-HACS currently rejects the existing PolyForm Shield licence because it cannot
-identify it as an OSI-approved licence. The project owner has chosen to keep
-PolyForm Shield and distribute ZEAL-Heat through HACS as a custom repository. The
+HACS currently rejects the existing PolyForm Noncommercial licence because it cannot
+identify it as an OSI-approved licence, and HACS does not accept non-commercial
+licences. The project owner chose PolyForm Noncommercial (replacing PolyForm
+Shield on 28 Nov 2026) and distributes ZEAL-Heat through HACS as a custom
+repository. The
 licence result is therefore expected and is not an application-code or V1
 release failure.
 
