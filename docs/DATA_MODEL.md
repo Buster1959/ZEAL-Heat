@@ -206,3 +206,11 @@ temperature and any open configured contacts. Re-enable delay, Zone Manual
 Override and pump dead-head protection remain zone-level actuator decisions, so
 a room may correctly show demand while the actuator is held off. Home Assistant
 Recorder owns this entity's history; ZEAL-Heat creates no duplicate history Store.
+
+## Guest calendar timing
+
+Calendar-controlled room options can store `occupancy_lead_minutes` and
+`occupancy_grace_minutes` as integers between 0 and 1440. Missing values
+mean zero. Calendar event intervals are runtime data and are re-queried after
+restart. The persisted occupancy store retains the effective stay state and
+comfort offset during an unavailable calendar.

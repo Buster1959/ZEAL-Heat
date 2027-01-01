@@ -359,10 +359,12 @@ under ZEAL-Heat control and can request heat to maintain its setback.
 
 Use the room's **Occupied** and **Unoccupied** buttons in **Overrides**. A
 calendar-controlled room also offers **Follow calendar**; a manual choice takes
-precedence until that button is selected. Calendar `on` means occupied. If the
-calendar is missing or unavailable, ZEAL-Heat retains the last persisted state
-(defaulting to occupied when there is no history) rather than guessing a new
-transition.
+precedence until that button is selected. Set **Preheat before arrival** and
+**Grace after departure** in minutes on each calendar-controlled room. Both
+default to zero and preserve the calendar’s exact timing. For a three-hour
+lead and a one-hour grace period, set 180 and 60. Overlapping stays keep the
+room occupied until the last effective departure. If event data is missing
+or unavailable, ZEAL-Heat keeps the last persisted occupancy state.
 
 During an occupied stay, a guest change on the ZEAL-Heat room thermostat or any
 physical TRV is stored as an offset from the underlying weekly target. The same

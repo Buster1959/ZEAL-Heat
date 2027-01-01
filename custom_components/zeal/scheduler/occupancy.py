@@ -8,12 +8,33 @@ not rewrite the user's weekly schedule or its optimistic-lock revision.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Mapping
 
 from homeassistant.util import dt as dt_util
 
 from ..const import OCCUPANCY_STORAGE_KEY_FMT, OCCUPANCY_STORAGE_VERSION
+
+
+def calendar_stay_windows(events, timezone, lead_minutes: int, grace_minutes: int):
+    """Return sorted UTC occupancy intervals for timed and all-day events."""
+    def utc(value: str) -> datetime:
+        if len(value) == 10:
+            return datetime.combine(date.fromisoformat(value), time.min, timezone).astimezone(UTC)
+        stamp = datetime.fromisoformat(value)
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone)
+        return stamp.astimezone(UTC)
+
+    windows = []
+    lead = timedelta(minutes=lead_minutes)
+    grace = timedelta(minutes=grace_minutes)
+    for event in events:
+        start, end = utc(event["start"]), utc(event["end"])
+        if start >= end:
+            raise ValueError("Calendar event must end after it starts")
+        windows.append((start - lead, end + grace))
+    return sorted(windows)
 
 
 @dataclass(slots=True)

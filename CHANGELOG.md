@@ -9,6 +9,11 @@
   non-commercial licences by design, so that check is expected to fail. Other
   HACS findings remain visible in the job log.
 
+## 0.16.6 — 2027-01-01
+
+- Added optional lead and grace periods for calendar-controlled guest rooms.
+- Kept existing rooms on exact calendar timing unless offsets are configured.
+
 ## 0.16.5 — 2026-11-28
 
 - Stop treating quiet Z-Wave battery sensors and TRVs as failed. They report

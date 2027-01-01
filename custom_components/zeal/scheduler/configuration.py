@@ -32,6 +32,9 @@ from ..const import (
     ROOM_NAME,
     ROOM_OPENING_SENSORS,
     ROOM_OCCUPANCY_CALENDAR,
+    ROOM_OCCUPANCY_LEAD,
+    ROOM_OCCUPANCY_GRACE,
+    MAX_OCCUPANCY_OFFSET_MINUTES,
     ROOM_OCCUPANCY_ENABLED,
     ROOM_OCCUPANCY_SOURCE,
     ROOM_SENSORS,
@@ -510,6 +513,12 @@ def validate_hierarchy(
                     "calendar",
                     f"{field}.occupancy_calendar",
                 )
+            occupancy_offsets = {}
+            for key in (ROOM_OCCUPANCY_LEAD, ROOM_OCCUPANCY_GRACE):
+                minutes = raw_room.get(key, 0)
+                if type(minutes) is not int or not 0 <= minutes <= MAX_OCCUPANCY_OFFSET_MINUTES:
+                    raise ValueError(f"{field}.{key} must be a whole number from 0 to {MAX_OCCUPANCY_OFFSET_MINUTES}")
+                occupancy_offsets[key] = minutes
             cooling_capable = raw_room.get(ROOM_COOLING_CAPABLE, False)
             if not isinstance(cooling_capable, bool):
                 raise ValueError(
@@ -528,6 +537,7 @@ def validate_hierarchy(
                         unoccupied_temperature
                     ),
                     ROOM_OCCUPANCY_SOURCE: occupancy_source,
+                    **occupancy_offsets,
                     ROOM_OCCUPANCY_CALENDAR: (
                         occupancy_calendar
                         if occupancy_enabled
