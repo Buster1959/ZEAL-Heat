@@ -10,7 +10,7 @@ DEVICE_MODEL = "Zoned heating controller"
 PANEL_COMPONENT = "zeal-panel"
 PANEL_URL_PATH = DOMAIN
 PANEL_STATIC_URL = f"/{DOMAIN}_static"
-PANEL_ASSET_VERSION = "0.16.5"
+PANEL_ASSET_VERSION = "0.16.6"
 
 STORAGE_VERSION = 1
 STORAGE_KEY_FMT = f"{DOMAIN}_{{entry_id}}"
@@ -133,6 +133,9 @@ ROOM_OCCUPANCY_ENABLED = "occupancy_enabled"
 ROOM_UNOCCUPIED_TEMPERATURE = "unoccupied_temperature"
 ROOM_OCCUPANCY_SOURCE = "occupancy_source"
 ROOM_OCCUPANCY_CALENDAR = "occupancy_calendar"
+ROOM_OCCUPANCY_LEAD = "occupancy_lead_minutes"
+ROOM_OCCUPANCY_GRACE = "occupancy_grace_minutes"
+MAX_OCCUPANCY_OFFSET_MINUTES = 1440
 OCCUPANCY_SOURCE_MANUAL = "manual"
 OCCUPANCY_SOURCE_CALENDAR = "calendar"
 

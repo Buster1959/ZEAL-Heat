@@ -954,3 +954,74 @@ async def test_remove_entry_deletes_only_that_instances_private_stores(
         (1, f"zeal.occupancy.{entry.entry_id}"),
     ]
     assert all("another-entry" not in key for _version, key in removed)
+
+
+async def test_guest_calendar_offsets_across_overlap_restart_and_manual_override(
+    hass, monkeypatch
+):
+    from unittest.mock import AsyncMock
+    from homeassistant.core import SupportsResponse
+
+    now = datetime(2026, 12, 18, 14, 59, tzinfo=timezone.utc)
+    monkeypatch.setattr(
+        "custom_components.zeal.scheduler.runtime.dt_util.now", lambda: now
+    )
+    install_timer_capture(monkeypatch)
+    coordinator = FakeCoordinator()
+    coordinator.available = {"living_room"}
+    configure_occupancy_room(
+        coordinator, source="calendar", calendar_entity_id="calendar.guest_room"
+    )
+    coordinator.zones[0][ZONE_ROOMS][0].update(
+        occupancy_lead_minutes=180, occupancy_grace_minutes=60
+    )
+    hass.states.async_set("calendar.guest_room", "off")
+    responder = AsyncMock(return_value={"calendar.guest_room": {"events": [
+        {"start": "2026-12-18T18:00:00+00:00", "end": "2026-12-18T20:00:00+00:00"},
+        {"start": "2026-12-18T21:30:00+00:00", "end": "2026-12-18T22:00:00+00:00"},
+    ]}})
+    async def get_events(call):
+        return await responder(call)
+    hass.services.async_register("calendar", "get_events", get_events,
+                                 supports_response=SupportsResponse.ONLY)
+    configuration = schedule_configuration(schedule_room(
+        "living_room", "Living Room",
+        (SchedulePeriod("morning", "morning", "Morning", "07:00", 20),),
+    ))
+    storage = OccupancyStorage(hass, "timed", MemoryStore())
+    runtime = ScheduleRuntime(hass, coordinator, occupancy_storage=storage)
+    await runtime.async_start(configuration)
+    assert coordinator.calls[-1][1] == 12.0
+    now = now.replace(hour=15, minute=0)
+    await runtime._async_handle_transition(now)
+    assert coordinator.calls[-1][1] == 20.0
+    now = now.replace(hour=21)
+    await runtime._async_handle_transition(now)
+    assert runtime._resolved_occupied("living_room")
+    await runtime.async_handle_guest_target(
+        "living_room", 22, source="guest_thermostat_adjustment"
+    )
+    await runtime.async_stop()
+    restarted = ScheduleRuntime(hass, coordinator, occupancy_storage=storage)
+    await restarted.async_start(configuration)
+    assert coordinator.calls[-1][1] == 22.0
+    await restarted.async_set_room_occupancy("living_room", False)
+    assert coordinator.calls[-1][1] == 12.0
+    await restarted.async_set_room_occupancy("living_room", None)
+    assert coordinator.calls[-1][1] == 20.0
+    now = now.replace(hour=23)
+    await restarted._async_handle_transition(now)
+    assert coordinator.calls[-1][1] == 12.0
+    assert not restarted._resolved_occupied("living_room")
+    await restarted.async_stop()
+
+
+def test_all_day_guest_calendar_offsets_are_elapsed_minutes_across_dst():
+    from zoneinfo import ZoneInfo
+    from custom_components.zeal.scheduler.occupancy import calendar_stay_windows
+
+    windows = calendar_stay_windows(
+        [{"start": "2026-03-29", "end": "2026-03-30"}], ZoneInfo("Europe/London"), 180, 60
+    )
+    assert windows == [(datetime(2026, 3, 28, 21, tzinfo=timezone.utc),
+                        datetime(2026, 3, 30, 0, tzinfo=timezone.utc))]

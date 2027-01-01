@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import event as event_helper
 from homeassistant.util import dt as dt_util
 
@@ -17,6 +18,8 @@ from ..const import (
     MIN_TARGET_TEMPERATURE,
     OCCUPANCY_SOURCE_CALENDAR,
     ROOM_OCCUPANCY_CALENDAR,
+    ROOM_OCCUPANCY_LEAD,
+    ROOM_OCCUPANCY_GRACE,
     ROOM_OCCUPANCY_ENABLED,
     ROOM_OCCUPANCY_SOURCE,
     ROOM_UNOCCUPIED_TEMPERATURE,
@@ -26,7 +29,7 @@ from .away import AwayModeConfiguration
 from .audit import AuditLog
 from .engine import active_period_at, next_transition_after
 from .models import ScheduleConfiguration
-from .occupancy import OccupancyStorage, RoomOccupancyState
+from .occupancy import OccupancyStorage, RoomOccupancyState, calendar_stay_windows
 from .overrides import TemporaryOverride, create_temporary_overrides
 
 if TYPE_CHECKING:
@@ -62,6 +65,7 @@ class ScheduleRuntime:
         self._overrides: dict[str, TemporaryOverride] = {}
         self._occupancy_states: dict[str, RoomOccupancyState] = {}
         self._started = False
+        self._calendar_windows: dict[str, list[tuple[datetime, datetime]]] = {}
 
     @property
     def configuration(self) -> ScheduleConfiguration:
@@ -115,6 +119,7 @@ class ScheduleRuntime:
         self._applied_periods.clear()
         self._cancel_pending_transition()
         now = dt_util.now()
+        await self._async_refresh_calendar_windows(now)
         await self._async_reconcile_occupancy_sources(now)
         self._away_was_active = self._away_active(now)
         await self._async_apply_active_periods(now, cause=cause)
@@ -169,7 +174,58 @@ class ScheduleRuntime:
             return None
         return state.state == "on"
 
-    def _resolved_occupied(self, room_id: str) -> bool:
+    @staticmethod
+    def _calendar_offsets(room: dict) -> tuple[int, int]:
+        return room.get(ROOM_OCCUPANCY_LEAD, 0), room.get(ROOM_OCCUPANCY_GRACE, 0)
+
+    def _timed_calendar_rooms(self) -> dict[str, dict]:
+        rooms = {}
+        for room_id in self._configuration.rooms:
+            room = self._room_options(room_id)
+            if (room and room.get(ROOM_OCCUPANCY_ENABLED)
+                    and room.get(ROOM_OCCUPANCY_SOURCE) == OCCUPANCY_SOURCE_CALENDAR
+                    and room.get(ROOM_OCCUPANCY_CALENDAR) and any(self._calendar_offsets(room))):
+                rooms[room_id] = room
+        return rooms
+
+    async def _async_refresh_calendar_windows(self, now: datetime) -> None:
+        windows = {}
+        results = {}
+        for room_id, room in self._timed_calendar_rooms().items():
+            entity_id = room[ROOM_OCCUPANCY_CALENDAR]
+            if self._calendar_occupied(entity_id) is None:
+                continue
+            try:
+                if entity_id not in results:
+                    results[entity_id] = await self._hass.services.async_call(
+                        "calendar", "get_events",
+                        {
+                            "start_date_time": (now.astimezone(UTC) - timedelta(days=1)).isoformat(),
+                            "end_date_time": (now.astimezone(UTC) + timedelta(days=2)).isoformat(),
+                        },
+                        blocking=True, return_response=True,
+                        target={"entity_id": entity_id},
+                    )
+                events = results[entity_id][entity_id]["events"]
+                if not isinstance(events, list):
+                    raise ValueError("Calendar returned an invalid events list")
+                windows[room_id] = calendar_stay_windows(
+                    events, dt_util.as_local(now).tzinfo, *self._calendar_offsets(room)
+                )
+            except (HomeAssistantError, KeyError, TypeError, ValueError, OverflowError) as err:
+                _LOGGER.debug("Guest calendar unavailable for %s: %s", entity_id, err)
+        self._calendar_windows = windows
+
+    def _room_calendar_occupied(self, room_id: str, room: dict, now: datetime) -> bool | None:
+        if not any(self._calendar_offsets(room)):
+            return self._calendar_occupied(room.get(ROOM_OCCUPANCY_CALENDAR))
+        windows = self._calendar_windows.get(room_id)
+        if windows is None or self._calendar_occupied(room.get(ROOM_OCCUPANCY_CALENDAR)) is None:
+            return None
+        utc_now = now.astimezone(UTC)
+        return any(start <= utc_now < end for start, end in windows)
+
+    def _resolved_occupied(self, room_id: str, now: datetime | None = None) -> bool:
         room = self._room_options(room_id)
         state = self._occupancy_state(room_id)
         if not room or not room.get(ROOM_OCCUPANCY_ENABLED, False):
@@ -177,9 +233,7 @@ class ScheduleRuntime:
         if room.get(ROOM_OCCUPANCY_SOURCE) == OCCUPANCY_SOURCE_CALENDAR:
             if state.manual_override is not None:
                 return state.manual_override
-            calendar_value = self._calendar_occupied(
-                room.get(ROOM_OCCUPANCY_CALENDAR)
-            )
+            calendar_value = self._room_calendar_occupied(room_id, room, now or dt_util.now())
             return state.occupied if calendar_value is None else calendar_value
         return state.occupied
 
@@ -232,9 +286,7 @@ class ScheduleRuntime:
                 continue
             state = self._occupancy_state(room_id)
             if room.get(ROOM_OCCUPANCY_SOURCE) == OCCUPANCY_SOURCE_CALENDAR:
-                calendar_value = self._calendar_occupied(
-                    room.get(ROOM_OCCUPANCY_CALENDAR)
-                )
+                calendar_value = self._room_calendar_occupied(room_id, room, now)
                 if state.manual_override is None and calendar_value is not None:
                     changed |= self._update_stay_state(state, calendar_value, now)
             elif state.occupied and state.stay_started_at is None:
@@ -260,17 +312,21 @@ class ScheduleRuntime:
     @callback
     def _handle_occupancy_calendar_change(self, event) -> None:
         state = event.data.get("new_state")
-        if state is None or state.state in ("unknown", "unavailable"):
-            return
         self._hass.async_create_task(
             self._async_handle_occupancy_calendar_transition(
-                event.data["entity_id"], state.state == "on", dt_util.now()
+                event.data["entity_id"],
+                None if state is None or state.state in ("unknown", "unavailable") else state.state == "on",
+                dt_util.now(),
             )
         )
 
     async def _async_handle_occupancy_calendar_transition(
-        self, entity_id: str, occupied: bool, now: datetime
+        self, entity_id: str, occupied: bool | None, now: datetime
     ) -> None:
+        timed = self._timed_calendar_rooms()
+        refresh = any(room[ROOM_OCCUPANCY_CALENDAR] == entity_id for room in timed.values())
+        if refresh:
+            await self._async_refresh_calendar_windows(now)
         changed = False
         for room in self._configuration.rooms.values():
             options = self._room_options(room.room_id)
@@ -282,9 +338,13 @@ class ScheduleRuntime:
             ):
                 continue
             state = self._occupancy_state(room.room_id)
-            if state.manual_override is None:
-                changed |= self._update_stay_state(state, occupied, now)
+            value = self._room_calendar_occupied(room.room_id, options, now) if room.room_id in timed else occupied
+            if state.manual_override is None and value is not None:
+                changed |= self._update_stay_state(state, value, now)
         if not changed:
+            if refresh:
+                self._cancel_pending_transition()
+                self._schedule_next_transition(now)
             return
         await self._async_save_occupancy_states()
         self._applied_periods.clear()
@@ -292,7 +352,8 @@ class ScheduleRuntime:
         await self._async_apply_active_periods(
             now,
             cause=(
-                "room_occupancy_started" if occupied else "room_occupancy_ended"
+                "calendar_occupancy_changed" if refresh
+                else "room_occupancy_started" if occupied else "room_occupancy_ended"
             ),
         )
         self._schedule_next_transition(now)
@@ -357,7 +418,7 @@ class ScheduleRuntime:
             override = self._overrides.get(room.room_id)
             occupancy_enabled = self._occupancy_enabled(room.room_id)
             occupancy_state = self._occupancy_state(room.room_id)
-            occupied = self._resolved_occupied(room.room_id)
+            occupied = self._resolved_occupied(room.room_id, now)
             override_expired = False
             if override is not None and override.expires_at <= now:
                 self._overrides.pop(room.room_id, None)
@@ -482,6 +543,13 @@ class ScheduleRuntime:
         away_boundary = self._away_mode.next_boundary_after(now)
         if away_boundary is not None:
             candidates_at.append(away_boundary)
+        if self._timed_calendar_rooms():
+            utc_now = now.astimezone(UTC)
+            candidates_at.append(utc_now + timedelta(minutes=15))
+            candidates_at.extend(
+                boundary for windows in self._calendar_windows.values()
+                for window in windows for boundary in window if boundary > utc_now
+            )
         if not candidates_at:
             return
         next_at = min(candidates_at)
@@ -495,6 +563,9 @@ class ScheduleRuntime:
         self._hass.async_create_task(self._async_handle_transition(now))
 
     async def _async_handle_transition(self, now: datetime) -> None:
+        if self._timed_calendar_rooms():
+            await self._async_refresh_calendar_windows(now)
+            await self._async_reconcile_occupancy_sources(now)
         away_is_active = self._away_active(now)
         away_changed = away_is_active != self._away_was_active
         if away_changed:
@@ -600,7 +671,7 @@ class ScheduleRuntime:
         if source == OCCUPANCY_SOURCE_CALENDAR:
             state.manual_override = occupied
             resolved = (
-                self._calendar_occupied(options.get(ROOM_OCCUPANCY_CALENDAR))
+                self._room_calendar_occupied(room_id, options, now)
                 if occupied is None
                 else occupied
             )
@@ -640,7 +711,7 @@ class ScheduleRuntime:
         if active is None:
             return False
         state = self._occupancy_state(room_id)
-        if self._resolved_occupied(room_id) and not self._away_active(now):
+        if self._resolved_occupied(room_id, now) and not self._away_active(now):
             state.comfort_offset = float(temperature) - active.period.temperature
             if state.stay_started_at is None:
                 state.stay_started_at = now
@@ -667,7 +738,7 @@ class ScheduleRuntime:
             away_applies = room.room_id in away_room_ids
             occupancy_enabled = self._occupancy_enabled(room.room_id)
             occupancy_state = self._occupancy_state(room.room_id)
-            occupied = self._resolved_occupied(room.room_id)
+            occupied = self._resolved_occupied(room.room_id, now)
             options = self._room_options(room.room_id) or {}
             effective_source = (
                 "away"
@@ -725,9 +796,7 @@ class ScheduleRuntime:
                             ),
                             "manual_override": occupancy_state.manual_override,
                             "calendar_available": (
-                                self._calendar_occupied(
-                                    options.get(ROOM_OCCUPANCY_CALENDAR)
-                                )
+                                self._room_calendar_occupied(room.room_id, options, now)
                                 is not None
                                 if options.get(ROOM_OCCUPANCY_SOURCE)
                                 == OCCUPANCY_SOURCE_CALENDAR

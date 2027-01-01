@@ -2207,7 +2207,9 @@ class ZealPanel extends HTMLElement {
         ${room.occupancy_enabled === true ? `<div class="form-grid">
           <label>Unoccupied target (${this._scheduleTemperatureUnit()})<input type="number" min="${MIN_SCHEDULE_TEMPERATURE}" max="${MAX_SCHEDULE_TEMPERATURE}" step="0.5" data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="unoccupied_temperature" value="${this._escape(room.unoccupied_temperature ?? 12)}" /></label>
           <label>Occupancy source<select data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="occupancy_source"><option value="manual" ${room.occupancy_source !== "calendar" ? "selected" : ""}>Manual</option><option value="calendar" ${room.occupancy_source === "calendar" ? "selected" : ""}>Home Assistant Calendar</option></select></label>
-          ${room.occupancy_source === "calendar" ? `<label>Occupancy calendar<select data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="occupancy_calendar"><option value="">Choose a calendar</option>${calendars.map((calendar) => `<option value="${this._escape(calendar.entity_id)}" ${calendar.entity_id === room.occupancy_calendar ? "selected" : ""}>${this._escape(this._entityLabel(calendar))}</option>`).join("")}</select><small>Calendar on means occupied. A manual choice in Overrides takes precedence until Follow calendar is selected.</small></label>` : ""}
+          ${room.occupancy_source === "calendar" ? `<label>Occupancy calendar<select data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="occupancy_calendar"><option value="">Choose a calendar</option>${calendars.map((calendar) => `<option value="${this._escape(calendar.entity_id)}" ${calendar.entity_id === room.occupancy_calendar ? "selected" : ""}>${this._escape(this._entityLabel(calendar))}</option>`).join("")}</select><small>A manual choice in Overrides takes precedence until Follow calendar is selected.</small></label>
+          <label>Preheat before arrival (minutes)<input type="number" min="0" max="1440" step="1" data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="occupancy_lead_minutes" value="${this._escape(room.occupancy_lead_minutes ?? 0)}" /><small>Start the room’s normal schedule this many minutes before a guest arrival.</small></label>
+          <label>Grace after departure (minutes)<input type="number" min="0" max="1440" step="1" data-zone="${zoneIndex}" data-room="${roomIndex}" data-room-field="occupancy_grace_minutes" value="${this._escape(room.occupancy_grace_minutes ?? 0)}" /><small>Keep the room occupied for this many minutes after a guest departure.</small></label>` : ""}
         </div>` : ""}
       </div>
       <div class="canonical-target"><ha-icon icon="mdi:thermostat"></ha-icon><div><strong>ZEAL room thermostat</strong><span>${this._escape(
@@ -2541,7 +2543,7 @@ class ZealPanel extends HTMLElement {
         room[field] =
           field === "active" || field === "occupancy_enabled"
             ? control.checked
-            : field === "unoccupied_temperature"
+            : ["unoccupied_temperature", "occupancy_lead_minutes", "occupancy_grace_minutes"].includes(field)
               ? Number(control.value)
               : field === "occupancy_source"
                 ? control.value
@@ -2761,6 +2763,8 @@ class ZealPanel extends HTMLElement {
       unoccupied_temperature: 12,
       occupancy_source: "manual",
       occupancy_calendar: null,
+      occupancy_lead_minutes: 0,
+      occupancy_grace_minutes: 0,
       cooling_capable: false,
     });
     this._markChanged();

@@ -172,3 +172,16 @@ pre-existing hold remains in memory and resumes when Away ends if it has not
 expired. The separate per-zone Manual Override remains the highest actuator
 authority: it prevents ZEAL-Heat from changing that zone's pump/relay and is
 not bypassed by Away.
+
+
+## Calendar guest windows
+
+Room configuration stores `occupancy_lead_minutes` and
+`occupancy_grace_minutes` as whole minutes from 0 through 1440.
+Rooms with both values zero continue using calendar on/off events.
+Timed rooms query Home Assistant calendar event dates, convert all-day
+boundaries from the Home Assistant time zone and apply elapsed offsets in
+UTC. The scheduler reconciles at effective boundaries and polls for changes
+every 15 minutes. Persisted occupancy is retained if the event query fails.
+Manual occupancy takes precedence until Follow calendar is selected.
+The existing occupancy store continues to own the stay and comfort offset.
